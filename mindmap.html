@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OGSM 思维导图</title>
+<script src="auth.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #13120f;
+    --surface: #1c1b17;
+    --border: #2c2b26;
+    --text: #e8e3d8;
+    --muted: #7a7568;
+    --l1: #e8e3d8;
+    --l2: #e05c40;
+    --l3: #4a9fd4;
+    --l4: #3dba6e;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif SC', serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Header */
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 12px 24px; display: flex; align-items: center; gap: 14px;
+    flex-shrink: 0; z-index: 10;
+  }
+  header h1 { font-size: 16px; font-weight: 700; }
+  .view-toggle { display: flex; gap: 3px; background: #0e0d0b; border-radius: 6px; padding: 3px; }
+  .view-toggle button {
+    font-family: 'Noto Serif SC', serif; font-size: 12px;
+    padding: 5px 12px; border: none; border-radius: 4px;
+    cursor: pointer; background: transparent; color: var(--muted);
+    transition: all 0.15s;
+  }
+  .view-toggle button.active { background: var(--surface); color: var(--text); }
+  .header-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .zoom-btn { background: none; border: 1px solid var(--border); color: var(--muted); width: 28px; height: 28px; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: all 0.12s; }
+  .zoom-btn:hover { border-color: var(--text); color: var(--text); }
+  .legend { display: flex; gap: 16px; align-items: center; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Canvas area */
+  #canvas-wrap {
+    flex: 1; overflow: hidden; position: relative; cursor: grab;
+  }
+  #canvas-wrap.dragging { cursor: grabbing; }
+  canvas { display: block; }
+
+  /* Tooltip */
+  #tooltip {
+    position: absolute; pointer-events: none;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 12px; font-size: 12px; color: var(--text);
+    max-width: 260px; line-height: 1.5; display: none; z-index: 20;
+  }
+  #tooltip .tt-title { font-weight: 700; margin-bottom: 3px; }
+  #tooltip .tt-meta { color: var(--muted); font-size: 11px; }
+
+  /* Boss view: manager tabs */
+  #mgr-tabs {
+    display: none; background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 24px; overflow-x: auto; white-space: nowrap; flex-shrink: 0;
+  }
+  #mgr-tabs.visible { display: block; }
+  .mgr-tab {
+    display: inline-block; padding: 10px 16px; font-size: 13px; cursor: pointer;
+    border-bottom: 2px solid transparent; color: var(--muted); transition: all 0.15s;
+  }
+  .mgr-tab.active { color: var(--text); border-bottom-color: var(--l3); }
+  .mgr-tab:hover { color: var(--text); }
+
+  /* Empty */
+  #empty {
+    display: none; position: absolute; inset: 0;
+    align-items: center; justify-content: center; flex-direction: column;
+    gap: 12px; color: var(--muted); text-align: center;
+  }
+  #empty.visible { display: flex; }
+  #empty h2 { font-size: 18px; color: var(--text); }
+  #empty a { color: var(--l3); }
+
+  /* Nav link */
+  .nav-link { color: var(--muted); font-size: 12px; text-decoration: none; padding: 5px 10px; border: 1px solid var(--border); border-radius: 4px; transition: all 0.12s; }
+  .nav-link:hover { color: var(--text); border-color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗺 OGSM 思维导图</h1>
+  <div class="view-toggle">
+    <button class="active" id="btn-personal" onclick="switchView('personal')">个人视图</button>
+    <button id="btn-boss" onclick="switchView('boss')">总经理全览</button>
+  </div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:var(--l1)"></div>O 目标</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--l2)"></div>G 量化</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--l3)"></div>S 策略</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--l4)"></div>T/S* 行动</div>
+  </div>
+  <div class="header-right">
+    <button class="zoom-btn" onclick="zoom(1.2)">＋</button>
+    <button class="zoom-btn" onclick="zoom(0.8)">－</button>
+    <button class="zoom-btn" onclick="resetView()" title="重置视图">⊙</button>
+    <a href="ogsm.html" class="nav-link">← 返回编辑</a>
+    <a href="index.html" class="nav-link">🏠 首页</a>
+    <div id="user-bar" style="display:flex;align-items:center;gap:8px"></div>
+  </div>
+</header>
+
+<div id="mgr-tabs"></div>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+  <div id="tooltip"></div>
+  <div id="empty">
+    <div style="font-size:48px">🌱</div>
+    <h2>还没有目标数据</h2>
+    <p>前往 <a href="ogsm.html">OGSM 目标树</a> 添加目标后再来查看</p>
+  </div>
+</div>
+
+<script src="auth.js"></script>
+<script>
+// ── Auth guard ────────────────────────────────────────────────────────
+if (!Auth.init(['manager', 'admin'])) { /* redirected */ }
+
+// ── Constants ─────────────────────────────────────────────────────────
+const COLORS = {
+  bg:     '#13120f',
+  conn:   '#2e2d28',
+  l1:     { fill: '#2a2924', stroke: '#e8e3d8', text: '#e8e3d8' },
+  l2:     { fill: '#2d1a14', stroke: '#e05c40', text: '#e05c40' },
+  l3:     { fill: '#141e2a', stroke: '#4a9fd4', text: '#4a9fd4' },
+  l4:     { fill: '#142318', stroke: '#3dba6e', text: '#3dba6e' },
+  done:   '#3dba6e',
+  doing:  '#4a9fd4',
+  pending:'#4a4840',
+};
+
+const NODE_W = { 1: 200, 2: 170, 3: 150, 4: 140 };
+const NODE_H = { 1: 52,  2: 44,  3: 40,  4: 36  };
+const H_GAP  = { 1: 60,  2: 48,  3: 36,  4: 28  };
+const V_GAP  = 28;
+
+// ── State ─────────────────────────────────────────────────────────────
+let currentView = 'personal';
+let currentMgr  = null;
+let nodes = [], managers = [];
+let layoutNodes = []; // { node, x, y, w, h }
+let offsetX = 0, offsetY = 0, scale = 1;
+let dragging = false, dragStart = { x: 0, y: 0 };
+let hoveredNode = null;
+let canvas, ctx, wrap;
+
+// ── Init ──────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  canvas = document.getElementById('c');
+  ctx    = canvas.getContext('2d');
+  wrap   = document.getElementById('canvas-wrap');
+
+  setupCanvas();
+  window.addEventListener('resize', setupCanvas);
+
+  // Interaction
+  wrap.addEventListener('mousedown',  onMouseDown);
+  wrap.addEventListener('mousemove',  onMouseMove);
+  wrap.addEventListener('mouseup',    () => { dragging = false; wrap.classList.remove('dragging'); });
+  wrap.addEventListener('mouseleave', () => { dragging = false; wrap.classList.remove('dragging'); });
+  wrap.addEventListener('wheel',      onWheel, { passive: false });
+
+  Auth.renderUserBar('user-bar');
+
+  // Only admins can see the boss view tab
+  if (!Auth.isAdmin()) {
+    document.getElementById('btn-boss').style.display = 'none';
+  }
+
+  loadData();
+  switchView('personal');
+});
+
+function setupCanvas() {
+  const r = wrap.getBoundingClientRect();
+  canvas.width  = r.width  * devicePixelRatio;
+  canvas.height = r.height * devicePixelRatio;
+  canvas.style.width  = r.width  + 'px';
+  canvas.style.height = r.height + 'px';
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  draw();
+}
+
+// ── Data ──────────────────────────────────────────────────────────────
+function loadData() {
+  // Personal view: current user's nodes
+  nodes    = Auth.getItem('ogsm_nodes', []);
+  managers = Auth.getManagers();
+  if (!managers.length) managers = [{ id: Auth.userId(), name: Auth.currentUser()?.name || '我', color: '#4a9fd4' }];
+}
+
+function getChildren(parentId, allNodes) {
+  return allNodes.filter(n => n.parentId === parentId).sort((a,b) => a.id - b.id);
+}
+
+function isLeafTask(node, allNodes) {
+  return node.level === 4 || (node.level === 3 && getChildren(node.id, allNodes).length === 0);
+}
+
+// ── Layout (left-to-right tree) ───────────────────────────────────────
+function buildLayout(roots, allNodes) {
+  const result = [];
+  let startY = 40;
+
+  function measureSubtreeH(node) {
+    const children = getChildren(node.id, allNodes);
+    if (!children.length) return NODE_H[node.level];
+    const childrenH = children.reduce((sum, c) => sum + measureSubtreeH(c) + V_GAP, -V_GAP);
+    return Math.max(NODE_H[node.level], childrenH);
+  }
+
+  function placeNode(node, x, centerY) {
+    const w = NODE_W[node.level], h = NODE_H[node.level];
+    const children = getChildren(node.id, allNodes);
+
+    result.push({ node, x, y: centerY - h / 2, w, h, cx: x + w / 2, cy: centerY });
+
+    if (children.length) {
+      const totalH = children.reduce((sum, c) => sum + measureSubtreeH(c) + V_GAP, -V_GAP);
+      let childY = centerY - totalH / 2;
+      const childX = x + w + H_GAP[node.level];
+      children.forEach(c => {
+        const ch = measureSubtreeH(c);
+        placeNode(c, childX, childY + ch / 2);
+        childY += ch + V_GAP;
+      });
+    }
+  }
+
+  roots.forEach(root => {
+    const rh = measureSubtreeH(root);
+    placeNode(root, 40, startY + rh / 2);
+    startY += rh + 60;
+  });
+
+  return result;
+}
+
+// ── Draw ──────────────────────────────────────────────────────────────
+function draw() {
+  const W = canvas.width  / devicePixelRatio;
+  const H = canvas.height / devicePixelRatio;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  if (!layoutNodes.length) return;
+
+  ctx.save();
+  ctx.translate(offsetX, offsetY);
+  ctx.scale(scale, scale);
+
+  // Draw connectors first
+  layoutNodes.forEach(({ node, x, y, w, h, cx, cy }) => {
+    const children = layoutNodes.filter(ln => ln.node.parentId === node.id);
+    children.forEach(child => {
+      const x1 = x + w, y1 = cy;
+      const x2 = child.x, y2 = child.cy;
+      const mx = (x1 + x2) / 2;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.bezierCurveTo(mx, y1, mx, y2, x2, y2);
+      ctx.strokeStyle = getLevelColor(node.level).stroke + '55';
+      ctx.lineWidth = node.level === 1 ? 1.5 : 1;
+      ctx.stroke();
+    });
+  });
+
+  // Draw nodes
+  layoutNodes.forEach(ln => drawNode(ln));
+
+  ctx.restore();
+}
+
+function getLevelColor(level) {
+  return COLORS[`l${level}`] || COLORS.l4;
+}
+
+function drawNode({ node, x, y, w, h, cx, cy }) {
+  const col = getLevelColor(node.level);
+  const isHovered = hoveredNode && hoveredNode.node.id === node.id;
+  const isLeaf = isLeafTask(node, nodes);
+
+  const radius = 6;
+  ctx.beginPath();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fillStyle = isHovered ? col.fill + 'dd' : col.fill;
+  ctx.fill();
+  ctx.strokeStyle = col.stroke + (isHovered ? 'ff' : '99');
+  ctx.lineWidth = node.level === 1 ? 1.5 : 1;
+  ctx.stroke();
+
+  // Status dot (leaf tasks)
+  if (isLeaf) {
+    const dotX = x + w - 10, dotY = cy;
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = node.status === 'done' ? COLORS.done : node.status === 'doing' ? COLORS.doing : COLORS.pending;
+    ctx.fill();
+  }
+
+  // Monthly star
+  if (node.isMonthly) {
+    ctx.font = `${node.level === 1 ? 11 : 10}px sans-serif`;
+    ctx.fillStyle = '#e6ac00';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', x + 6, cy);
+  }
+
+  // Label
+  const maxW = w - (isLeaf ? 22 : 10) - (node.isMonthly ? 14 : 0);
+  const startX = x + (node.isMonthly ? 18 : 6);
+  const fontSize = node.level === 1 ? 13 : node.level === 2 ? 12 : 11;
+  ctx.font = `${node.level <= 2 ? 600 : 400} ${fontSize}px 'Noto Serif SC', serif`;
+  ctx.fillStyle = col.text;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  const label = truncateText(ctx, node.title || '（未命名）', maxW);
+  ctx.fillText(label, startX, cy);
+
+  // Plan month (tiny, right-aligned on leaf tasks)
+  if (node.planMonth && isLeaf) {
+    ctx.font = `400 9px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = col.stroke + '88';
+    ctx.textAlign = 'right';
+    ctx.fillText(node.planMonth, x + w - 14, cy + 8);
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function truncateText(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 0 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+// ── Views ─────────────────────────────────────────────────────────────
+function switchView(view) {
+  currentView = view;
+  document.getElementById('btn-personal').classList.toggle('active', view === 'personal');
+  document.getElementById('btn-boss').classList.toggle('active', view === 'boss');
+  document.getElementById('mgr-tabs').classList.toggle('visible', view === 'boss');
+
+  loadData();
+
+  if (view === 'personal') {
+    buildPersonalView();
+  } else {
+    buildBossView();
+  }
+}
+
+function buildPersonalView() {
+  const roots = nodes.filter(n => n.parentId === null);
+  layoutNodes = buildLayout(roots, nodes);
+  showEmptyOrDraw(roots.length === 0);
+  resetView();
+}
+
+function buildBossView() {
+  const tabs = document.getElementById('mgr-tabs');
+  tabs.innerHTML = '';
+
+  managers.forEach((mgr, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'mgr-tab' + (i === 0 ? ' active' : '');
+    tab.textContent = mgr.name;
+    tab.onclick = () => {
+      document.querySelectorAll('.mgr-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      selectMgr(mgr);
+    };
+    tabs.appendChild(tab);
+  });
+
+  if (managers.length) selectMgr(managers[0]);
+}
+
+function selectMgr(mgr) {
+  currentMgr = mgr;
+  // Load this manager's own OGSM nodes
+  const mgrNodes = Auth.getItemForUser(mgr.id, 'ogsm_nodes') || [];
+  const roots = mgrNodes.filter(n => n.parentId === null);
+  layoutNodes = buildLayout(roots, mgrNodes);
+  layoutNodes.forEach(ln => { if (ln.node.level === 1) ln.mgrName = mgr.name; });
+  showEmptyOrDraw(roots.length === 0);
+  resetView();
+}
+
+function showEmptyOrDraw(isEmpty) {
+  document.getElementById('empty').classList.toggle('visible', isEmpty);
+  if (!isEmpty) draw();
+}
+
+// ── Viewport ──────────────────────────────────────────────────────────
+function resetView() {
+  if (!layoutNodes.length) return;
+  const W = canvas.width / devicePixelRatio;
+  const H = canvas.height / devicePixelRatio;
+
+  const minX = Math.min(...layoutNodes.map(n => n.x));
+  const maxX = Math.max(...layoutNodes.map(n => n.x + n.w));
+  const minY = Math.min(...layoutNodes.map(n => n.y));
+  const maxY = Math.max(...layoutNodes.map(n => n.y + n.h));
+  const contentW = maxX - minX + 80;
+  const contentH = maxY - minY + 80;
+
+  scale = Math.min(W / contentW, H / contentH, 1.2);
+  offsetX = (W - contentW * scale) / 2 - minX * scale + 40 * scale;
+  offsetY = (H - contentH * scale) / 2 - minY * scale + 40 * scale;
+  draw();
+}
+
+function zoom(factor) {
+  const W = canvas.width / devicePixelRatio;
+  const H = canvas.height / devicePixelRatio;
+  scale = Math.max(0.2, Math.min(2.5, scale * factor));
+  offsetX = W / 2 - (W / 2 - offsetX) * factor;
+  offsetY = H / 2 - (H / 2 - offsetY) * factor;
+  draw();
+}
+
+// ── Interaction ───────────────────────────────────────────────────────
+function onMouseDown(e) {
+  dragging = true;
+  dragStart = { x: e.clientX - offsetX, y: e.clientY - offsetY };
+  wrap.classList.add('dragging');
+}
+
+function onMouseMove(e) {
+  if (dragging) {
+    offsetX = e.clientX - dragStart.x;
+    offsetY = e.clientY - dragStart.y;
+    draw();
+    return;
+  }
+
+  // Hover detection
+  const rect = wrap.getBoundingClientRect();
+  const mx = (e.clientX - rect.left - offsetX) / scale;
+  const my = (e.clientY - rect.top  - offsetY) / scale;
+
+  const hit = layoutNodes.find(ln => mx >= ln.x && mx <= ln.x + ln.w && my >= ln.y && my <= ln.y + ln.h);
+
+  if (hit !== hoveredNode) {
+    hoveredNode = hit || null;
+    draw();
+  }
+
+  const tt = document.getElementById('tooltip');
+  if (hit) {
+    const STATUS_LABEL = { pending: '未开始', doing: '进行中', done: '已完成' };
+    const isLeaf = isLeafTask(hit.node, nodes);
+    const LEVEL_NAME = { 1: 'Objective', 2: 'Goal', 3: hit.node.level === 3 && !isLeaf ? 'Strategy' : 'Strategy（叶任务）', 4: 'Task' };
+    tt.style.display = 'block';
+    tt.style.left = (e.clientX - rect.left + 14) + 'px';
+    tt.style.top  = (e.clientY - rect.top  - 10) + 'px';
+    tt.innerHTML  = `
+      <div class="tt-title">${hit.node.title || '（未命名）'}</div>
+      <div class="tt-meta">${LEVEL_NAME[hit.node.level]}${isLeaf ? ' · ' + STATUS_LABEL[hit.node.status] : ''}</div>
+      ${hit.node.planMonth ? `<div class="tt-meta">计划完成：${hit.node.planMonth}</div>` : ''}
+      ${hit.node.isMonthly ? `<div class="tt-meta" style="color:#e6ac00">★ 已标记为本月目标</div>` : ''}`;
+  } else {
+    tt.style.display = 'none';
+  }
+}
+
+function onWheel(e) {
+  e.preventDefault();
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.12 : 0.88;
+  const newScale = Math.max(0.2, Math.min(2.5, scale * factor));
+  offsetX = mx - (mx - offsetX) * (newScale / scale);
+  offsetY = my - (my - offsetY) * (newScale / scale);
+  scale = newScale;
+  draw();
+}
+</script>
+</body>
+</html>

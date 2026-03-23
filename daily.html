@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日工作登记</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f2ec;
+    --surface: #fffdf8;
+    --border: #d6cfc0;
+    --text: #1a1714;
+    --text-muted: #7a7268;
+    --accent: #c0392b;
+    --accent-light: #fdf0ef;
+    --green: #27ae60;
+    --gray-light: #f0ede6;
+    --yellow-light: #fffbe6;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif SC', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Header ── */
+  header {
+    background: var(--text); color: #fff;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; z-index: 200;
+  }
+  header h1 { font-size: 17px; font-weight: 600; }
+  .month-badge { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--accent); color: #fff; padding: 3px 10px; border-radius: 3px; }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .btn { font-family: 'Noto Serif SC', serif; font-size: 13px; padding: 6px 14px; border-radius: var(--radius); cursor: pointer; border: 1px solid transparent; transition: all 0.15s; }
+  .btn-primary { background: #fff; color: var(--text); border-color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: #e8e4dc; }
+
+  /* ── Subheader ── */
+  .subheader { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 24px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .stat-chip { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
+  .stat-chip.red { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .stat-chip.green { border-color: var(--green); color: var(--green); background: #eafaf1; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; table-layout: fixed; }
+
+  /* Sticky left columns */
+  .s0 { position: sticky; left: 0;    z-index: 12; }
+  .s1 { position: sticky; left: 88px; z-index: 12; }
+  .s2 { position: sticky; left: 238px; z-index: 12; border-right: 2px solid #bbb !important; }
+
+  th {
+    background: #1a1714; color: #fff; font-size: 12px; font-weight: 600;
+    padding: 8px 10px; white-space: nowrap; border: 1px solid #333; text-align: center; vertical-align: middle;
+  }
+  th.today-th { background: var(--accent) !important; }
+  th.sub { background: #2e2b28 !important; font-size: 11px; font-weight: 400; }
+  th.sub.today-th { background: #7a1a1a !important; }
+
+  td { border: 1px solid var(--border); vertical-align: top; background: var(--surface); padding: 0; }
+  td.today-bg { background: #fffdf0 !important; }
+  td.abn-bg   { background: #fff5f5 !important; }
+
+  /* Module cell */
+  .mod-cell { background: var(--gray-light) !important; text-align: center; vertical-align: middle; border-right: 1px solid var(--border); width: 88px; }
+  .mod-inner { padding: 8px 6px; }
+  .mod-actions { display: none; margin-top: 6px; }
+  .mod-cell:hover .mod-actions { display: block; }
+  .mod-del { font-size: 10px; color: var(--accent); background: none; border: none; cursor: pointer; }
+
+  /* Always-editable */
+  [contenteditable] { outline: none; }
+  [contenteditable][placeholder]:empty::before { content: attr(placeholder); color: #bbb; }
+  .edit-name { display: block; padding: 7px 8px; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.4; }
+  .item-wrap { width: 150px; border-right: 1px solid var(--border); }
+  .item-inner { display: flex; align-items: flex-start; gap: 2px; padding: 2px 2px 2px 0; }
+  .item-text { flex: 1; display: block; padding: 6px 8px; font-size: 12px; line-height: 1.5; }
+  .item-del { flex-shrink: 0; background: none; border: none; color: #ccc; cursor: pointer; font-size: 11px; padding: 6px 4px; }
+  .item-del:hover { color: var(--accent); }
+  .std-cell { width: 130px; }
+  .std-text { display: block; padding: 6px 8px; font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── Status cell — full-cell color block ── */
+  .status-cell { width: 64px; padding: 0; vertical-align: middle; cursor: pointer; transition: filter 0.12s; background: transparent !important; }
+  .status-cell:hover { filter: brightness(0.88); }
+  .status-block {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; height: 100%; min-height: 60px; gap: 4px; padding: 8px 4px; transition: background 0.15s;
+  }
+  .status-block.s-unchecked { background: #f0ede6 !important; }
+  .status-block.s-normal    { background: #27ae60 !important; }
+  .status-block.s-abnormal  { background: #e74c3c !important; }
+  .status-icon { font-size: 18px; line-height: 1; }
+  .status-txt  { font-size: 11px; font-weight: 700; letter-spacing: 0.03em; }
+  .s-unchecked .status-txt { color: #bbb; }
+  .s-normal    .status-txt { color: #fff; }
+  .s-abnormal  .status-txt { color: #fff; }
+
+  /* ── Content cell ── */
+  .content-wrap { position: relative; width: 220px; }
+  .content-div {
+    min-height: 60px; padding: 6px 8px; font-size: 12px;
+    line-height: 1.6; outline: none; cursor: text;
+  }
+  .content-div:empty::before { content: attr(placeholder); color: #ccc; }
+  .content-div:focus { background: var(--yellow-light); }
+  .content-div.abn { background: #fff5f5; }
+  .content-div img { max-width: 100%; max-height: 110px; border-radius: 3px; display: block; margin-top: 4px; border: 1px solid var(--border); cursor: zoom-in; }
+  .img-btn {
+    position: absolute; bottom: 4px; right: 4px;
+    font-size: 11px; background: rgba(255,255,255,0.9); border: 1px solid var(--border);
+    border-radius: 3px; padding: 2px 6px; cursor: pointer; color: var(--text-muted);
+    display: none;
+  }
+  .content-wrap:hover .img-btn { display: block; }
+  .img-btn input { display: none; }
+
+  /* ── Action cell ── */
+  .action-wrap { width: 140px; }
+  .action-ta {
+    width: 100%; min-height: 60px; padding: 6px 8px;
+    font-family: 'Noto Serif SC', serif; font-size: 11px;
+    border: none; outline: none; resize: none;
+    background: transparent; color: var(--text); line-height: 1.5;
+  }
+  .action-ta:focus { background: var(--yellow-light); }
+  .action-ta::placeholder { color: #ccc; }
+
+  /* Add rows */
+  tr.add-item-row td { background: transparent !important; border: 1px dashed #ccc; }
+  .add-item-btn { width: 100%; padding: 7px 10px; background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; text-align: left; font-family: 'Noto Serif SC', serif; }
+  .add-item-btn:hover { color: var(--text); background: var(--gray-light); }
+  .add-module-bar { padding: 12px 24px; }
+  .add-mod-btn { font-size: 12px; padding: 6px 16px; border-radius: var(--radius); border: 1px dashed #bbb; background: transparent; color: var(--text-muted); cursor: pointer; font-family: 'Noto Serif SC', serif; }
+  .add-mod-btn:hover { border-color: var(--text); color: var(--text); }
+
+  tr.mod-first > td { border-top: 2px solid #bbb; }
+
+  /* ── Lightbox ── */
+  #lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 9999; align-items: center; justify-content: center; cursor: zoom-out; }
+  #lb.open { display: flex; }
+  #lb img { max-width: 90vw; max-height: 90vh; border-radius: 4px; }
+
+  /* ── Toast ── */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff; padding: 10px 18px; border-radius: var(--radius); font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 每日工作登记</h1>
+  <span class="month-badge" id="monthBadge"></span>
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="scrollToToday()">📍 今天</button>
+    <a href="index.html" style="color:#aaa;font-size:13px;text-decoration:none;padding:6px 10px;border:1px solid #555;border-radius:6px">🏠 首页</a>
+    <a href="monthly.html" style="color:#aaa;font-size:13px;text-decoration:none;padding:6px 10px;border:1px solid #555;border-radius:6px">月度追踪 →</a>
+    <div id="user-bar" style="display:flex;align-items:center;gap:8px"></div>
+  </div>
+</header>
+
+<div class="subheader" id="subheader"></div>
+
+<div class="table-wrap">
+  <table id="tbl"><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+</div>
+<div class="add-module-bar">
+  <button class="add-mod-btn" onclick="addModule()">＋ 新增检查模块</button>
+</div>
+
+<div id="lb" onclick="this.classList.remove('open')"><img id="lbImg" src=""></div>
+<div id="toast"></div>
+
+<script src="auth.js"></script>
+<script>
+// ── Auth guard ─────────────────────────────────────────────────────────
+if (!Auth.init(['manager', 'admin'])) { /* redirected */ }
+
+// ── Data ──────────────────────────────────────────────────────────────
+// Check items: admin configures globally (no prefix), per-user items override if set
+// Records & images: per-user (prefixed)
+let items   = Auth.getItem('daily_items', null)   // try user-specific first
+           || JSON.parse(localStorage.getItem('daily_items') || 'null'); // fall back to global admin config
+let records = Auth.getItem('daily_records', {});
+let images  = Auth.getItem('daily_images',  {});
+let nextId  = Auth.getItem('daily_nextId',  1);
+
+if (!items) {
+  items = [
+    { id: nextId++, module: '数据检查', itemName: '日销售数据核对', standard: '与系统数据误差<0.1%' },
+    { id: nextId++, module: '数据检查', itemName: '库存盘点',       standard: '实物与系统一致' },
+    { id: nextId++, module: '团队管理', itemName: '早会出勤确认',   standard: '全员出勤或请假登记' },
+    { id: nextId++, module: '团队管理', itemName: '任务分配落实',   standard: '当日任务全部有责任人' },
+    { id: nextId++, module: '客户服务', itemName: '投诉处理跟进',   standard: '当日投诉当日响应' },
+  ];
+  saveItems();
+}
+
+function saveItems()   { Auth.setItem('daily_items', items); Auth.setItem('daily_nextId', nextId); }
+function saveRecords() { Auth.setItem('daily_records', records); }
+function saveImages()  { Auth.setItem('daily_images',  images); }
+
+function getRec(date, id)  { return records[date]?.[id] || { situation:'', status:'unchecked', action:'' }; }
+function setRec(date, id, field, val) {
+  if (!records[date]) records[date] = {};
+  if (!records[date][id]) records[date][id] = { situation:'', status:'unchecked', action:'' };
+  records[date][id][field] = val;
+  saveRecords(); updateSubheader(); snapshot();
+}
+function imgKey(date, id)  { return `${date}|${id}`; }
+function getImgs(date, id) { return images[imgKey(date, id)] || []; }
+function addImg(date, id, url) {
+  const k = imgKey(date, id);
+  if (!images[k]) images[k] = [];
+  images[k].push(url); saveImages();
+}
+function delImg(date, id, i) {
+  const k = imgKey(date, id);
+  if (images[k]) { images[k].splice(i,1); saveImages(); }
+}
+
+// ── Dates ─────────────────────────────────────────────────────────────
+function dStr(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+const TODAY = dStr(new Date());
+function monthDates() {
+  const n=new Date(), y=n.getFullYear(), m=n.getMonth(), days=new Date(y,m+1,0).getDate(), arr=[];
+  for(let d=1;d<=days;d++) arr.push(dStr(new Date(y,m,d)));
+  return arr;
+}
+function fmtDate(ds) {
+  const [,m,d]=ds.split('-'), day=['日','一','二','三','四','五','六'][new Date(ds).getDay()];
+  return `${+m}/${+d} 周${day}`;
+}
+const DATES = monthDates();
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function getMods() { const s=new Set(),r=[]; items.forEach(it=>{if(!s.has(it.module)){s.add(it.module);r.push(it.module);}}); return r; }
+function modItems(mod) { return items.filter(it=>it.module===mod); }
+
+// ── Render ────────────────────────────────────────────────────────────
+function render() { renderHead(); renderBody(); updateSubheader(); }
+
+function renderHead() {
+  const thead = document.getElementById('thead');
+  thead.innerHTML = '';
+
+  // Row 1
+  const r1 = document.createElement('tr');
+  const th0 = el('th','s0',null,{colSpan:3,style:'z-index:20'}); th0.textContent='检查项'; r1.appendChild(th0);
+  DATES.forEach(date => {
+    const th = el('th', date===TODAY?'today-th':null, null, {colSpan:3, 'data-date':date});
+    th.textContent = fmtDate(date) + (date===TODAY?' ✦':'');
+    r1.appendChild(th);
+  });
+  thead.appendChild(r1);
+
+  // Row 2
+  const r2 = document.createElement('tr');
+  ['模块','检查项','达成标准'].forEach((t,i) => {
+    const th = el('th',`sub s${i}`,null,{style:'z-index:20'}); th.textContent=t; r2.appendChild(th);
+  });
+  DATES.forEach(date => {
+    ['状态','当天情况（可贴图）','处理动作'].forEach(t => {
+      const th = el('th','sub'+(date===TODAY?' today-th':'')); th.textContent=t; r2.appendChild(th);
+    });
+  });
+  thead.appendChild(r2);
+}
+
+function renderBody() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  const mods = getMods();
+
+  if (!mods.length) {
+    const tr=document.createElement('tr'), td=document.createElement('td');
+    td.colSpan=3+DATES.length*3; td.style.cssText='padding:60px;text-align:center;color:var(--text-muted)';
+    td.textContent='点击下方「＋ 新增检查模块」开始添加'; tr.appendChild(td); tbody.appendChild(tr); return;
+  }
+
+  mods.forEach(mod => {
+    const its = modItems(mod);
+    its.forEach((item, idx) => {
+      const isFirst = idx === 0;
+      const tr = document.createElement('tr');
+      if (isFirst) tr.classList.add('mod-first');
+
+      // ── Module cell ──
+      if (isFirst) {
+        const td = el('td','mod-cell s0',null,{rowSpan: its.length + 1});
+        const inner = el('div','mod-inner');
+        const nameEl = el('div','edit-name'); nameEl.contentEditable='true';
+        nameEl.setAttribute('placeholder','模块名'); nameEl.textContent = mod;
+        nameEl.onblur = () => { const n=nameEl.textContent.trim(); if(n&&n!==mod){items.forEach(it=>{if(it.module===mod)it.module=n;}); saveItems(); } };
+        const acts = el('div','mod-actions');
+        const delBtn = el('button','mod-del'); delBtn.textContent='✕ 删除模块';
+        delBtn.onclick = () => deleteModule(mod);
+        acts.appendChild(delBtn); inner.appendChild(nameEl); inner.appendChild(acts); td.appendChild(inner);
+        tr.appendChild(td);
+      }
+
+      // ── Item name ──
+      const tdItem = el('td','item-wrap s1');
+      const itemInner = el('div','item-inner');
+      const itemText = el('div','item-text'); itemText.contentEditable='true';
+      itemText.setAttribute('placeholder','检查项名称'); itemText.textContent = item.itemName;
+      itemText.onblur = () => { item.itemName = itemText.textContent.trim(); saveItems(); };
+      const delI = el('button','item-del'); delI.textContent='✕'; delI.title='删除';
+      delI.onclick = () => deleteItem(item.id);
+      itemInner.appendChild(itemText); itemInner.appendChild(delI); tdItem.appendChild(itemInner);
+      tr.appendChild(tdItem);
+
+      // ── Standard ──
+      const tdStd = el('td','std-cell s2');
+      const stdEl = el('div','std-text'); stdEl.contentEditable='true';
+      stdEl.setAttribute('placeholder','达成标准'); stdEl.textContent = item.standard;
+      stdEl.onblur = () => { item.standard = stdEl.textContent.trim(); saveItems(); };
+      tdStd.appendChild(stdEl); tr.appendChild(tdStd);
+
+      // ── Day columns ──
+      DATES.forEach(date => {
+        const isToday = date === TODAY;
+        const rec = getRec(date, item.id);
+        const abn = rec.status === 'abnormal';
+
+        // Status
+        const tdSt = el('td','status-cell');
+        tdSt.style.padding = '0';
+        const picker = buildPicker(date, item.id, rec.status);
+        picker.style.minHeight = '60px';
+        tdSt.appendChild(picker);
+        tr.appendChild(tdSt);
+
+        // Content
+        const tdC = el('td', (isToday?'today-bg ':'')+(abn?'abn-bg':''));
+        tdC.appendChild(buildContent(date, item.id, rec.situation, abn));
+        tr.appendChild(tdC);
+
+        // Action
+        const tdA = el('td','action-wrap'+(isToday?' today-bg':'')+(abn?' abn-bg':''));
+        const ta = el('textarea','action-ta');
+        ta.placeholder = '处理动作…'; ta.value = rec.action;
+        ta.onchange = () => setRec(date, item.id, 'action', ta.value);
+        tdA.appendChild(ta); tr.appendChild(tdA);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    // Add-item row
+    const addTr = document.createElement('tr');
+    addTr.className = 'add-item-row';
+    const tdA = el('td','s1',null,{colSpan:2});
+    const btn = el('button','add-item-btn'); btn.textContent = '＋ 添加检查项';
+    btn.onclick = () => addItem(mod);
+    tdA.appendChild(btn); addTr.appendChild(tdA);
+    const tdF = el('td',null,null,{colSpan: DATES.length*3});
+    addTr.appendChild(tdF);
+    tbody.appendChild(addTr);
+  });
+}
+
+// ── Status picker ─────────────────────────────────────────────────────
+function buildPicker(date, itemId, status) {
+  const CYCLE = { unchecked: 'normal', normal: 'abnormal', abnormal: 'unchecked' };
+  const CFG = {
+    unchecked: { cls: 's-unchecked', icon: '○', txt: '未检查' },
+    normal:    { cls: 's-normal',    icon: '✓', txt: '正常'   },
+    abnormal:  { cls: 's-abnormal',  icon: '✕', txt: '异常'   },
+  };
+
+  const block = el('div', `status-block ${CFG[status].cls}`);
+  const icon  = el('div', 'status-icon'); icon.textContent = CFG[status].icon;
+  const txt   = el('div', 'status-txt');  txt.textContent  = CFG[status].txt;
+  block.appendChild(icon); block.appendChild(txt);
+
+  block.onclick = () => {
+    const cur  = getRec(date, itemId).status;
+    const next = CYCLE[cur];
+    setRec(date, itemId, 'status', next);
+    block.className = `status-block ${CFG[next].cls}`;
+    icon.textContent = CFG[next].icon;
+    txt.textContent  = CFG[next].txt;
+    // sync content cell bg
+    const cc = document.querySelector(`[data-di="${date}-${itemId}"]`);
+    if (cc) cc.classList.toggle('abn', next === 'abnormal');
+  };
+
+  return block;
+}
+
+
+// ── Content cell ──────────────────────────────────────────────────────
+function buildContent(date, itemId, situation, isAbn) {
+  const wrap = el('div','content-wrap');
+
+  const div = el('div','content-div'+(isAbn?' abn':''));
+  div.contentEditable = 'true';
+  div.setAttribute('placeholder','填写情况…');
+  div.setAttribute('data-di', `${date}-${itemId}`);
+  div.textContent = situation;
+
+  // Insert existing images
+  getImgs(date, itemId).forEach((src, i) => div.appendChild(mkImg(src, date, itemId, i)));
+
+  div.onblur = () => {
+    const clone = div.cloneNode(true);
+    clone.querySelectorAll('img').forEach(im=>im.remove());
+    setRec(date, itemId, 'situation', clone.textContent.trim());
+  };
+
+  // Paste image
+  div.onpaste = (e) => {
+    for (const it of e.clipboardData.items) {
+      if (it.type.startsWith('image/')) {
+        e.preventDefault();
+        const fr = new FileReader();
+        fr.onload = ev => {
+          addImg(date, itemId, ev.target.result);
+          div.appendChild(mkImg(ev.target.result, date, itemId, getImgs(date,itemId).length-1));
+          showToast('图片已粘贴 ✓');
+        };
+        fr.readAsDataURL(it.getAsFile());
+      }
+    }
+  };
+
+  wrap.appendChild(div);
+
+  // Upload button
+  const lbl = el('label','img-btn'); lbl.title='上传图片'; lbl.textContent='🖼 贴图';
+  const fi = el('input'); fi.type='file'; fi.accept='image/*';
+  fi.onchange = () => {
+    if (!fi.files[0]) return;
+    const fr = new FileReader();
+    fr.onload = ev => {
+      addImg(date, itemId, ev.target.result);
+      div.appendChild(mkImg(ev.target.result, date, itemId, getImgs(date,itemId).length-1));
+      showToast('图片已添加 ✓');
+    };
+    fr.readAsDataURL(fi.files[0]);
+  };
+  lbl.appendChild(fi); wrap.appendChild(lbl);
+  return wrap;
+}
+
+function mkImg(src, date, itemId, idx) {
+  const img = document.createElement('img');
+  img.src = src;
+  img.title = '点击放大 · 右键删除';
+  img.onclick = e => { e.stopPropagation(); document.getElementById('lbImg').src=src; document.getElementById('lb').classList.add('open'); };
+  img.oncontextmenu = e => { e.preventDefault(); if(confirm('删除这张图片？')){ delImg(date,itemId,idx); img.remove(); } };
+  return img;
+}
+
+// ── Subheader ─────────────────────────────────────────────────────────
+function updateSubheader() {
+  const sh = document.getElementById('subheader');
+  const tr = records[TODAY] || {};
+  const normal   = items.filter(it=>tr[it.id]?.status==='normal').length;
+  const abnormal = items.filter(it=>tr[it.id]?.status==='abnormal').length;
+  const total    = items.length;
+  sh.innerHTML = `
+    <span style="font-size:13px;color:var(--text-muted)">今日</span>
+    <span class="stat-chip green">🟢 正常 ${normal}</span>
+    ${abnormal?`<span class="stat-chip red">🔴 异常 ${abnormal}</span>`:''}
+    <span class="stat-chip">⬜ 未检查 ${total-normal-abnormal}</span>
+    <span style="margin-left:auto;font-size:12px;color:var(--text-muted)">情况栏可直接粘贴截图（Ctrl+V）· 左侧格直接点击编辑</span>`;
+}
+
+// ── Snapshot ──────────────────────────────────────────────────────────
+function snapshot() {
+  const tr = records[TODAY] || {};
+  const abnormals = items.filter(it=>tr[it.id]?.status==='abnormal').map(it=>({item:it.itemName,action:tr[it.id]?.action||''}));
+  Auth.setItem('daily_summary_'+TODAY, {
+    checkedCount: items.filter(it=>tr[it.id]?.status&&tr[it.id]?.status!=='unchecked').length,
+    total: items.length, abnormals
+  });
+}
+
+// ── Edit actions ──────────────────────────────────────────────────────
+function addModule() { const n=prompt('新模块名称：'); if(!n?.trim())return; items.push({id:nextId++,module:n.trim(),itemName:'新检查项',standard:'达成标准'}); saveItems(); render(); }
+function deleteModule(mod) { if(!confirm(`删除「${mod}」模块及所有检查项？`))return; items=items.filter(it=>it.module!==mod); saveItems(); render(); }
+function addItem(mod) { items.push({id:nextId++,module:mod,itemName:'新检查项',standard:'达成标准'}); saveItems(); render(); }
+function deleteItem(id) { if(!confirm('删除此检查项？'))return; items=items.filter(it=>it.id!==id); saveItems(); render(); }
+
+// ── Utils ─────────────────────────────────────────────────────────────
+function el(tag, cls, text, attrs) {
+  const e = document.createElement(tag||'div');
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  if (attrs) Object.entries(attrs).forEach(([k,v])=>{ if(k==='style')e.style.cssText=v; else e.setAttribute(k,v); });
+  return e;
+}
+function scrollToToday() { document.querySelector(`th[data-date="${TODAY}"]`)?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'}); }
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
+
+// ── Init ──────────────────────────────────────────────────────────────
+const now = new Date();
+document.getElementById('monthBadge').textContent = `${now.getFullYear()} 年 ${now.getMonth()+1} 月`;
+Auth.renderUserBar('user-bar');
+render();
+setTimeout(scrollToToday, 120);
+</script>
+</body>
+</html>

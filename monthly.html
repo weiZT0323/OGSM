@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>月度任务追踪</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f2ec;
+    --surface: #fffdf8;
+    --border: #d6cfc0;
+    --text: #1a1714;
+    --text-muted: #7a7268;
+    --accent: #c0392b;
+    --green: #27ae60;
+    --green-light: #eafaf1;
+    --blue: #2980b9;
+    --blue-light: #eaf4fb;
+    --orange: #e67e22;
+    --orange-light: #fef5e7;
+    --red-light: #fdf0ef;
+    --gray-light: #f0ede6;
+    --yellow: #e6ac00;
+    --yellow-light: #fff9e0;
+    --radius: 6px;
+    --l1-color: #1a1714;
+    --l3-color: #2980b9;
+    --l4-color: #27ae60;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif SC', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ─── Header ─── */
+  header {
+    background: var(--text);
+    color: #fff;
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 17px; font-weight: 600; }
+  .month-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    background: var(--accent);
+    color: #fff;
+    padding: 3px 10px;
+    border-radius: 3px;
+  }
+  .nav-link {
+    margin-left: auto;
+    color: #aaa;
+    font-size: 13px;
+    text-decoration: none;
+    border: 1px solid #444;
+    padding: 5px 12px;
+    border-radius: var(--radius);
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .nav-link:hover { color: #fff; border-color: #fff; }
+  .view-toggle {
+    display: flex;
+    gap: 4px;
+    background: #333;
+    border-radius: var(--radius);
+    padding: 3px;
+  }
+  .view-toggle button {
+    background: transparent;
+    border: none;
+    color: #aaa;
+    padding: 5px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .view-toggle button.active { background: #fff; color: var(--text); font-weight: 600; }
+
+  /* ─── Boss view ─── */
+  #bossView { display: none; }
+  #bossView.visible { display: block; }
+  #managerView.hidden { display: none; }
+
+  .day-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .day-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--gray-light);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  .day-header:hover { background: #e8e4dc; }
+  .day-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .day-date.today { color: var(--accent); }
+  .day-summary { font-size: 12px; color: var(--text-muted); flex: 1; }
+  .day-chips { display: flex; gap: 6px; }
+  .day-chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .day-chip.filled { background: var(--green-light); border-color: var(--green); color: var(--green); }
+  .day-chip.problem { background: var(--red-light); border-color: var(--accent); color: var(--accent); }
+  .day-chip.progress { background: var(--blue-light); border-color: var(--blue); color: var(--blue); }
+  .day-toggle-arrow { font-size: 11px; color: var(--text-muted); transition: transform 0.2s; }
+  .day-toggle-arrow.open { transform: rotate(90deg); }
+
+  .day-body { padding: 14px 18px; display: none; }
+  .day-body.open { display: block; }
+
+  .day-task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .day-task-row:last-child { border-bottom: none; }
+  .day-task-status {
+    width: 18px; height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    margin-top: 1px;
+  }
+  .day-task-status.done { background: var(--green-light); color: var(--green); }
+  .day-task-status.doing { background: var(--blue-light); color: var(--blue); }
+  .day-task-status.pending { background: var(--gray-light); color: var(--text-muted); }
+  .day-task-name { font-weight: 600; margin-bottom: 2px; }
+  .day-task-content { color: var(--text-muted); line-height: 1.5; }
+  .day-task-problem {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--red-light);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+  .day-no-log { color: var(--text-muted); font-size: 13px; font-style: italic; padding: 6px 0; }
+
+  .boss-date-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .boss-date-nav span { font-size: 13px; color: var(--text-muted); }
+  .date-range-chip {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .date-range-chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* ─── Overall progress bar ─── */
+  .progress-section {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .progress-label { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .progress-track {
+    flex: 1;
+    min-width: 200px;
+    height: 10px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+  .progress-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+    min-width: 52px;
+    text-align: right;
+  }
+  .stat-chips { display: flex; gap: 12px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .chip.blocker { border-color: var(--accent); color: var(--accent); background: var(--red-light); }
+
+  /* ─── Main ─── */
+  main { max-width: 860px; margin: 28px auto; padding: 0 24px; }
+
+  /* ─── Objective group ─── */
+  .obj-group { margin-bottom: 28px; }
+  .obj-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--text);
+  }
+  .obj-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--text);
+    color: #fff;
+    letter-spacing: 0.05em;
+  }
+  .obj-title { font-size: 15px; font-weight: 700; flex: 1; }
+  .obj-progress-mini {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* ─── Strategy group ─── */
+  .strategy-group { margin-bottom: 14px; }
+  .strategy-label {
+    font-size: 12px;
+    color: var(--blue);
+    font-weight: 600;
+    margin-bottom: 6px;
+    margin-left: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .strategy-label::before {
+    content: '';
+    display: inline-block;
+    width: 3px; height: 12px;
+    background: var(--blue);
+    border-radius: 2px;
+  }
+
+  /* ─── Task card ─── */
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .task-card.done { border-left: 3px solid var(--green); }
+  .task-card.has-blocker { border-left: 3px solid var(--accent); }
+
+  .task-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+  }
+  .task-check {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+  .task-check.checked {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    font-size: 12px;
+  }
+  .task-info { flex: 1; min-width: 0; }
+  .task-name {
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 2px;
+  }
+  .task-name.done-text { text-decoration: line-through; color: var(--text-muted); }
+  .task-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .task-plan {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .task-expand-btn {
+    font-size: 12px;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 3px;
+    transition: background 0.1s;
+    white-space: nowrap;
+  }
+  .task-expand-btn:hover { background: var(--gray-light); color: var(--text); }
+  .log-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--gray-light);
+    padding: 1px 7px;
+    border-radius: 99px;
+  }
+  .blocker-badge {
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--red-light);
+    padding: 1px 7px;
+    border-radius: 99px;
+  }
+
+  /* ─── Task detail panel ─── */
+  .task-detail {
+    border-top: 1px solid var(--border);
+    padding: 14px 14px 14px 46px;
+    background: #fafaf7;
+    display: none;
+  }
+  .task-detail.open { display: block; }
+
+  .today-section { margin-bottom: 14px; }
+  .detail-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .detail-label .today-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--yellow-light);
+    color: var(--yellow);
+    border: 1px solid #f0d060;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .today-input {
+    width: 100%;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    resize: vertical;
+    min-height: 60px;
+    outline: none;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color 0.15s;
+  }
+  .today-input:focus { border-color: var(--blue); }
+  .blocker-input {
+    width: 100%;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 7px 10px;
+    outline: none;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color 0.15s;
+    margin-top: 8px;
+  }
+  .blocker-input:focus { border-color: var(--accent); }
+  .blocker-input::placeholder { color: #c0b8b0; }
+
+  .save-btn {
+    margin-top: 8px;
+    background: var(--text);
+    color: #fff;
+    border: none;
+    padding: 7px 20px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 13px;
+    transition: opacity 0.15s;
+  }
+  .save-btn:hover { opacity: 0.8; }
+
+  /* log history */
+  .log-history { margin-top: 14px; }
+  .log-history-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .log-entry {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .log-date-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    margin-top: 2px;
+    min-width: 52px;
+  }
+  .log-content { flex: 1; }
+  .log-blocker-tag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--red-light);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-top: 3px;
+  }
+
+  /* ─── Empty monthly ─── */
+  .empty-monthly {
+    text-align: center;
+    padding: 80px 24px;
+    color: var(--text-muted);
+  }
+  .empty-monthly .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-monthly h2 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+  .empty-monthly p { font-size: 14px; line-height: 1.6; }
+  .empty-monthly a { color: var(--blue); }
+
+  /* ─── Toast ─── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--text); color: #fff;
+    padding: 10px 18px; border-radius: var(--radius);
+    font-size: 13px; opacity: 0; transition: opacity 0.2s;
+    pointer-events: none; z-index: 999;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📅 月度任务追踪</h1>
+  <span class="month-badge" id="monthBadge"></span>
+  <div class="view-toggle">
+    <button class="active" id="btnManagerView" onclick="switchView('manager')">主管视角</button>
+    <button id="btnBossView" onclick="switchView('boss')">👁 总经理视角</button>
+  </div>
+  <a class="nav-link" href="index.html">🏠 首页</a>
+  <a class="nav-link" href="ogsm.html">← OGSM 目标树</a>
+  <div id="user-bar" style="display:flex;align-items:center;gap:8px;margin-left:4px"></div>
+</header>
+
+<div class="progress-section">
+  <span class="progress-label">本月整体进度</span>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <div class="progress-pct" id="progressPct">—</div>
+  <div class="stat-chips" id="statChips"></div>
+</div>
+
+<main id="managerView">
+  <div id="main"></div>
+</main>
+
+<main id="bossView" style="max-width:860px;margin:28px auto;padding:0 24px">
+  <div class="boss-date-nav">
+    <span>显示范围：</span>
+    <span class="date-range-chip active" onclick="setBossRange(7, this)">最近 7 天</span>
+    <span class="date-range-chip" onclick="setBossRange(14, this)">最近 14 天</span>
+    <span class="date-range-chip" onclick="setBossRange(30, this)">本月全部</span>
+  </div>
+  <div id="bossContent"></div>
+</main>
+<div id="toast"></div>
+
+<script src="auth.js"></script>
+<script>
+// ─── Auth guard ──────────────────────────────────────────────────────
+if (!Auth.init(['manager', 'admin'])) { /* redirected */ }
+
+// ─── Shared helpers ──────────────────────────────────────────────────
+const today = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+})();
+
+const todayLabel = (() => {
+  const d = new Date();
+  return `${d.getMonth()+1}月${d.getDate()}日`;
+})();
+
+// ─── Load OGSM data ──────────────────────────────────────────────────
+let ogsmNodes = Auth.getItem('ogsm_nodes', []);
+
+// monthly logs: { [nodeId]: [ { date, content, blocker } ] }
+let logs = Auth.getItem('monthly_logs', {});
+
+function saveLogs() { Auth.setItem('monthly_logs', logs); }
+
+function getLog(nodeId, date) {
+  return (logs[nodeId] || []).find(l => l.date === date) || null;
+}
+
+function upsertLog(nodeId, date, content, blocker) {
+  if (!logs[nodeId]) logs[nodeId] = [];
+  const existing = logs[nodeId].find(l => l.date === date);
+  if (existing) {
+    existing.content = content;
+    existing.blocker = blocker;
+  } else {
+    logs[nodeId].push({ date, content, blocker });
+  }
+  logs[nodeId].sort((a,b) => b.date.localeCompare(a.date));
+  saveLogs();
+}
+
+// ─── Build view ──────────────────────────────────────────────────────
+// find monthly nodes (level 3 or 4 with isMonthly=true)
+// also include all level-4 children of a monthly level-3 node
+function getMonthlyTasks() {
+  const monthlyIds = new Set(ogsmNodes.filter(n => n.isMonthly).map(n => n.id));
+
+  const tasks = [];
+  ogsmNodes.forEach(n => {
+    const children = ogsmNodes.filter(c => c.parentId === n.id);
+    const isLeaf = children.length === 0;
+
+    if (n.level === 4) {
+      // T层：父S标了本月，或自己标了本月
+      const parent = ogsmNodes.find(p => p.id === n.parentId);
+      if (n.isMonthly || (parent && monthlyIds.has(parent.id))) tasks.push(n);
+    } else if (n.level === 3 && isLeaf) {
+      // S叶节点：自己标了本月，直接当任务
+      if (n.isMonthly) tasks.push(n);
+    } else if (n.level === 3 && !isLeaf && n.isMonthly) {
+      // S有子节点且标了本月：子T节点自动纳入（不重复加S本身）
+      // T nodes will be picked up in the level===4 branch above
+    }
+  });
+  return tasks;
+}
+
+function getAncestor(node, targetLevel) {
+  let current = node;
+  while (current) {
+    if (current.level === targetLevel) return current;
+    current = ogsmNodes.find(n => n.id === current.parentId) || null;
+  }
+  return null;
+}
+
+function groupByObjective(tasks) {
+  const groups = {};
+  tasks.forEach(t => {
+    const obj = getAncestor(t, 1);
+    const objId = obj ? obj.id : 'none';
+    if (!groups[objId]) groups[objId] = { obj, strategies: {} };
+    const strat = getAncestor(t, 3);
+    const stratId = strat ? strat.id : 'none';
+    if (!groups[objId].strategies[stratId]) groups[objId].strategies[stratId] = { strat, tasks: [] };
+    groups[objId].strategies[stratId].tasks.push(t);
+  });
+  return groups;
+}
+
+// ─── Render ──────────────────────────────────────────────────────────
+function render() {
+  const tasks = getMonthlyTasks();
+  const main = document.getElementById('main');
+
+  updateProgress(tasks);
+
+  if (tasks.length === 0) {
+    main.innerHTML = `
+      <div class="empty-monthly">
+        <div class="icon">🎯</div>
+        <h2>本月还没有激活的目标</h2>
+        <p>请先到 <a href="ogsm.html">OGSM 目标树</a> 中，<br>在 S（策略）或 T（行动）节点上点击「☆ 本月」标记本月目标</p>
+      </div>`;
+    return;
+  }
+
+  const groups = groupByObjective(tasks);
+  main.innerHTML = '';
+
+  Object.values(groups).forEach(({ obj, strategies }) => {
+    const objTasks = Object.values(strategies).flatMap(s => s.tasks);
+    const objDone = objTasks.filter(t => t.status === 'done').length;
+
+    const groupEl = document.createElement('div');
+    groupEl.className = 'obj-group';
+
+    const header = document.createElement('div');
+    header.className = 'obj-header';
+    header.innerHTML = `
+      <span class="obj-tag">O</span>
+      <span class="obj-title">${obj ? obj.title : '未归属目标'}</span>
+      <span class="obj-progress-mini">${objDone}/${objTasks.length}</span>`;
+    groupEl.appendChild(header);
+
+    Object.values(strategies).forEach(({ strat, tasks: sTasks }) => {
+      if (strat && strat.level === 3) {
+        const stratEl = document.createElement('div');
+        stratEl.className = 'strategy-group';
+        stratEl.innerHTML = `<div class="strategy-label">${strat.title || '策略方向'}</div>`;
+        sTasks.forEach(t => stratEl.appendChild(buildTaskCard(t)));
+        groupEl.appendChild(stratEl);
+      } else {
+        sTasks.forEach(t => groupEl.appendChild(buildTaskCard(t)));
+      }
+    });
+
+    main.appendChild(groupEl);
+  });
+}
+
+function buildTaskCard(node) {
+  const isDone = node.status === 'done';
+  const todayLog = getLog(node.id, today);
+  const allLogs = logs[node.id] || [];
+  const hasBlocker = allLogs.some(l => l.blocker);
+  const todayBlocker = todayLog?.blocker || '';
+
+  const card = document.createElement('div');
+  card.className = 'task-card' + (isDone ? ' done' : '') + (hasBlocker ? ' has-blocker' : '');
+
+  const main = document.createElement('div');
+  main.className = 'task-main';
+
+  const check = document.createElement('div');
+  check.className = 'task-check' + (isDone ? ' checked' : '');
+  check.textContent = isDone ? '✓' : '';
+  check.onclick = (e) => { e.stopPropagation(); toggleDone(node); };
+
+  const info = document.createElement('div');
+  info.className = 'task-info';
+
+  const name = document.createElement('div');
+  name.className = 'task-name' + (isDone ? ' done-text' : '');
+  name.textContent = node.title;
+
+  const meta = document.createElement('div');
+  meta.className = 'task-meta';
+  if (node.planMonth) meta.innerHTML += `<span class="task-plan">📅 ${node.planMonth}</span>`;
+  if (allLogs.length > 0) meta.innerHTML += `<span class="log-count">📝 ${allLogs.length} 条日志</span>`;
+  if (hasBlocker) meta.innerHTML += `<span class="blocker-badge">⚠ 有问题待解决</span>`;
+
+  const expandBtn = document.createElement('button');
+  expandBtn.className = 'task-expand-btn';
+  expandBtn.textContent = '填写今日进展 ▾';
+
+  info.appendChild(name);
+  info.appendChild(meta);
+  info.appendChild(expandBtn);
+  main.appendChild(check);
+  main.appendChild(info);
+  card.appendChild(main);
+
+  // ── detail panel ──
+  const detail = document.createElement('div');
+  detail.className = 'task-detail';
+
+  // today's log
+  const todaySection = document.createElement('div');
+  todaySection.className = 'today-section';
+  todaySection.innerHTML = `<div class="detail-label">今日进展 <span class="today-date">${todayLabel}</span></div>`;
+
+  const todayInput = document.createElement('textarea');
+  todayInput.className = 'today-input';
+  todayInput.placeholder = '今天做了什么？（1-2句话）';
+  todayInput.value = todayLog?.content || '';
+
+  const blockerInput = document.createElement('input');
+  blockerInput.className = 'blocker-input';
+  blockerInput.placeholder = '⚠ 遇到的问题（可不填）';
+  blockerInput.value = todayBlocker;
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'save-btn';
+  saveBtn.textContent = '保存';
+  saveBtn.onclick = () => {
+    const content = todayInput.value.trim();
+    const blocker = blockerInput.value.trim();
+    upsertLog(node.id, today, content, blocker);
+    showToast('已保存');
+    render();
+  };
+
+  todaySection.appendChild(todayInput);
+  todaySection.appendChild(blockerInput);
+  todaySection.appendChild(saveBtn);
+  detail.appendChild(todaySection);
+
+  // history logs
+  const pastLogs = allLogs.filter(l => l.date !== today);
+  if (pastLogs.length > 0) {
+    const hist = document.createElement('div');
+    hist.className = 'log-history';
+    hist.innerHTML = `<div class="log-history-label">历史日志</div>`;
+    pastLogs.forEach(l => {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.innerHTML = `
+        <span class="log-date-tag">${formatDate(l.date)}</span>
+        <div class="log-content">
+          ${l.content || '<span style="color:var(--text-muted)">（无内容）</span>'}
+          ${l.blocker ? `<div class="log-blocker-tag">⚠ ${l.blocker}</div>` : ''}
+        </div>`;
+      hist.appendChild(entry);
+    });
+    detail.appendChild(hist);
+  }
+
+  card.appendChild(detail);
+
+  // toggle expand
+  let expanded = false;
+  const toggle = () => {
+    expanded = !expanded;
+    detail.classList.toggle('open', expanded);
+    expandBtn.textContent = expanded ? '收起 ▴' : '填写今日进展 ▾';
+  };
+  expandBtn.onclick = (e) => { e.stopPropagation(); toggle(); };
+  main.onclick = toggle;
+
+  return card;
+}
+
+function toggleDone(node) {
+  node.status = node.status === 'done' ? 'doing' : 'done';
+  const stored = Auth.getItem('ogsm_nodes', []);
+  const found = stored.find(n => n.id === node.id);
+  if (found) found.status = node.status;
+  Auth.setItem('ogsm_nodes', stored);
+  ogsmNodes = stored;
+  render();
+}
+
+// ─── Progress bar ────────────────────────────────────────────────────
+function updateProgress(tasks) {
+  const total = tasks.length;
+  const done = tasks.filter(t => t.status === 'done').length;
+  const pct = total === 0 ? 0 : Math.round(done / total * 100);
+
+  const fill = document.getElementById('progressFill');
+  const pctEl = document.getElementById('progressPct');
+  fill.style.width = pct + '%';
+  fill.style.background = pct >= 100 ? 'var(--green)' : pct >= 60 ? 'var(--blue)' : pct >= 30 ? 'var(--orange)' : 'var(--accent)';
+  pctEl.textContent = pct + '%';
+  pctEl.style.color = pct >= 100 ? 'var(--green)' : pct >= 60 ? 'var(--blue)' : pct >= 30 ? 'var(--orange)' : 'var(--accent)';
+
+  const blockers = Object.values(logs).flat().filter(l => l.blocker).length;
+  const todayFilled = tasks.filter(t => getLog(t.id, today)).length;
+
+  document.getElementById('statChips').innerHTML = `
+    <span class="chip">✅ ${done}/${total} 完成</span>
+    <span class="chip">📝 今日已填 ${todayFilled} 项</span>
+    ${blockers > 0 ? `<span class="chip blocker">⚠ ${blockers} 个待解决问题</span>` : ''}
+  `;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────
+function formatDate(dateStr) {
+  const [, m, d] = dateStr.split('-');
+  return `${parseInt(m)}/${parseInt(d)}`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── View switching ──────────────────────────────────────────────────
+let currentView = 'manager';
+let bossRangeDays = 7;
+
+function switchView(view) {
+  currentView = view;
+  document.getElementById('managerView').classList.toggle('hidden', view === 'boss');
+  document.getElementById('bossView').classList.toggle('visible', view === 'boss');
+  document.getElementById('btnManagerView').classList.toggle('active', view === 'manager');
+  document.getElementById('btnBossView').classList.toggle('active', view === 'boss');
+  if (view === 'boss') renderBossView();
+}
+
+function setBossRange(days, el) {
+  bossRangeDays = days;
+  document.querySelectorAll('.date-range-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderBossView();
+}
+
+// ─── Boss view render ────────────────────────────────────────────────
+function getDateRange(days) {
+  const dates = [];
+  // need one extra day to compute delta for the oldest visible day
+  for (let i = 0; i <= days; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+  }
+  return dates; // newest first, one extra at end for delta
+}
+
+// How many tasks were "done" as of end of a given date?
+// We don't have a history of status changes, so we approximate:
+// a task is counted as done-by-date if it has a log on or before that date with is_done=true,
+// OR (fallback) if its current status is done and it has any log on/before that date.
+// Since we store logs with content but not a "marked done on date" field,
+// we use: task is done AND its latest log date <= dateStr as a best-effort.
+function doneCountAsOf(tasks, dateStr) {
+  return tasks.filter(t => {
+    if (t.status !== 'done') return false;
+    const taskLogs = logs[t.id] || [];
+    if (taskLogs.length === 0) return false;
+    // latest log date
+    const latestLog = taskLogs[0]; // already sorted newest first
+    return latestLog.date <= dateStr;
+  }).length;
+}
+
+function renderBossView() {
+  const tasks = getMonthlyTasks();
+  const allDates = getDateRange(bossRangeDays); // length = bossRangeDays + 1
+  const visibleDates = allDates.slice(0, bossRangeDays); // dates to show
+  const content = document.getElementById('bossContent');
+  content.innerHTML = '';
+
+  if (tasks.length === 0) {
+    content.innerHTML = `<div class="empty-monthly"><div class="icon">🎯</div><h2>本月没有激活的目标</h2><p>请先在 OGSM 树中标记本月目标</p></div>`;
+    return;
+  }
+
+  const total = tasks.length;
+
+  visibleDates.forEach((dateStr, idx) => {
+    const prevDate = allDates[idx + 1] || null; // day before
+    const isToday = dateStr === today;
+
+    const doneToday = doneCountAsOf(tasks, dateStr);
+    const donePrev  = prevDate ? doneCountAsOf(tasks, prevDate) : 0;
+    const delta = doneToday - donePrev; // newly completed on this day
+
+    // tasks newly completed this day = done AND latest log is this date
+    const newlyDone = tasks.filter(t => {
+      if (t.status !== 'done') return false;
+      const taskLogs = logs[t.id] || [];
+      return taskLogs.length > 0 && taskLogs[0].date === dateStr;
+    });
+
+    // tasks with a log entry on this date (but not newly done — still in progress)
+    const updatedNotDone = tasks.filter(t => {
+      const log = getLog(t.id, dateStr);
+      return log && log.content && t.status !== 'done';
+    });
+
+    // tasks with problems logged on this date
+    const withProblems = tasks.filter(t => {
+      const log = getLog(t.id, dateStr);
+      return log && log.blocker;
+    });
+
+    const hasAnyActivity = newlyDone.length > 0 || updatedNotDone.length > 0 || withProblems.length > 0;
+
+    const [, m, d] = dateStr.split('-');
+    const dateLabel = `${parseInt(m)}月${parseInt(d)}日`;
+
+    const section = document.createElement('div');
+    section.className = 'day-section';
+
+    // ── progress bar inline ──
+    const pct = total > 0 ? Math.round(doneToday / total * 100) : 0;
+    const barColor = pct >= 100 ? 'var(--green)' : pct >= 60 ? 'var(--blue)' : pct >= 30 ? 'var(--orange)' : 'var(--accent)';
+
+    const deltaHtml = delta > 0
+      ? `<span style="color:var(--green);font-weight:600">＋${delta} 完成</span>`
+      : delta < 0 ? `<span style="color:var(--accent)">${delta}</span>`
+      : `<span style="color:var(--text-muted)">无变化</span>`;
+
+    const header = document.createElement('div');
+    header.className = 'day-header';
+    header.innerHTML = `
+      <span class="day-toggle-arrow ${(isToday && hasAnyActivity) ? 'open' : ''}">▶</span>
+      <span class="day-date ${isToday ? 'today' : ''}">${dateLabel}${isToday ? ' · 今天' : ''}</span>
+      <div style="flex:1;display:flex;align-items:center;gap:10px;min-width:0">
+        <div style="flex:1;height:6px;background:var(--border);border-radius:99px;overflow:hidden;min-width:60px">
+          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:99px;transition:width 0.3s"></div>
+        </div>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-muted);white-space:nowrap">${doneToday}/${total} · ${pct}%</span>
+      </div>
+      <div class="day-chips">
+        ${deltaHtml}
+        ${withProblems.length > 0 ? `<span class="day-chip problem">⚠ ${withProblems.length} 个问题</span>` : ''}
+        ${!hasAnyActivity ? `<span class="day-chip" style="color:var(--text-muted)">无记录</span>` : ''}
+      </div>`;
+
+    const body = document.createElement('div');
+    body.className = 'day-body' + ((isToday && hasAnyActivity) ? ' open' : '');
+
+    // ── newly completed tasks ──
+    if (newlyDone.length > 0) {
+      const sec = document.createElement('div');
+      sec.innerHTML = `<div style="font-size:12px;color:var(--green);font-weight:600;margin-bottom:8px">✅ 当日完成 (${newlyDone.length})</div>`;
+      newlyDone.forEach(t => {
+        const log = getLog(t.id, dateStr);
+        sec.innerHTML += `
+          <div class="day-task-row">
+            <div class="day-task-status done">✓</div>
+            <div style="flex:1;min-width:0">
+              <div class="day-task-name">${t.title}</div>
+              ${log?.content ? `<div class="day-task-content">${log.content}</div>` : ''}
+              ${log?.blocker ? `<span class="day-task-problem">⚠ ${log.blocker}</span>` : ''}
+            </div>
+          </div>`;
+      });
+      body.appendChild(sec);
+    }
+
+    // ── updated (still in progress) ──
+    if (updatedNotDone.length > 0) {
+      const sec = document.createElement('div');
+      sec.style.marginTop = newlyDone.length > 0 ? '12px' : '0';
+      sec.innerHTML = `<div style="font-size:12px;color:var(--blue);font-weight:600;margin-bottom:8px">📝 进展更新 (${updatedNotDone.length})</div>`;
+      updatedNotDone.forEach(t => {
+        const log = getLog(t.id, dateStr);
+        sec.innerHTML += `
+          <div class="day-task-row">
+            <div class="day-task-status doing">…</div>
+            <div style="flex:1;min-width:0">
+              <div class="day-task-name">${t.title}</div>
+              ${log?.content ? `<div class="day-task-content">${log.content}</div>` : ''}
+              ${log?.blocker ? `<span class="day-task-problem">⚠ ${log.blocker}</span>` : ''}
+            </div>
+          </div>`;
+      });
+      body.appendChild(sec);
+    }
+
+    if (!hasAnyActivity) {
+      body.innerHTML = `<div class="day-no-log" style="padding:8px 0">这一天没有任何进展记录</div>`;
+    }
+
+    header.onclick = () => {
+      const isOpen = body.classList.toggle('open');
+      header.querySelector('.day-toggle-arrow').classList.toggle('open', isOpen);
+    };
+
+    section.appendChild(header);
+    section.appendChild(body);
+    content.appendChild(section);
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────
+const now = new Date();
+document.getElementById('monthBadge').textContent = `${now.getFullYear()} 年 ${now.getMonth()+1} 月`;
+Auth.renderUserBar('user-bar');
+render();
+</script>
+</body>
+</html>

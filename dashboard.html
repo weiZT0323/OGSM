@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>总经理看板</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #111210;
+    --surface: #1c1e1b;
+    --surface2: #242620;
+    --border: #2e3029;
+    --text: #e8e4dc;
+    --text-muted: #7a7a6a;
+    --accent: #e05c40;
+    --green: #3dba6e;
+    --blue: #4a9fd4;
+    --orange: #e0943a;
+    --yellow: #d4b840;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif SC', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; gap: 16px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+  .header-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .header-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .add-manager-btn {
+    font-family: 'Noto Serif SC', serif; font-size: 13px;
+    padding: 6px 14px; border-radius: var(--radius);
+    border: 1px solid #444; background: transparent; color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .add-manager-btn:hover { border-color: var(--text); color: var(--text); }
+
+  /* ── Summary bar ── */
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+  }
+  .summary-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px;
+  }
+  .summary-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px; font-weight: 500; line-height: 1;
+    margin-bottom: 6px;
+  }
+  .summary-label { font-size: 12px; color: var(--text-muted); }
+  .c-green  { color: var(--green);  }
+  .c-red    { color: var(--accent); }
+  .c-yellow { color: var(--yellow); }
+  .c-blue   { color: var(--blue);   }
+
+  /* ── Main grid ── */
+  main { padding: 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── Manager card ── */
+  .mgr-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .mgr-card.has-abnormal { border-color: var(--accent); }
+  .mgr-card.not-submitted { border-color: #3a3830; opacity: 0.7; }
+
+  /* Card header row */
+  .mgr-header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 20px; cursor: pointer;
+    transition: background 0.12s;
+  }
+  .mgr-header:hover { background: var(--surface2); }
+
+  .mgr-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; flex-shrink: 0;
+    color: #fff;
+  }
+  .mgr-name { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .mgr-sub  { font-size: 12px; color: var(--text-muted); }
+
+  /* Status badges */
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 3px 9px;
+    border-radius: 99px; white-space: nowrap;
+  }
+  .badge-green    { background: #1a3d28; color: var(--green); }
+  .badge-red      { background: #3d1a1a; color: var(--accent); }
+  .badge-gray     { background: #2a2a24; color: var(--text-muted); }
+  .badge-orange   { background: #3d2c10; color: var(--orange); }
+
+  /* Progress bars inside card header */
+  .mgr-progress-area { flex: 1; min-width: 0; }
+  .progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+  .progress-row:last-child { margin-bottom: 0; }
+  .progress-name { font-size: 11px; color: var(--text-muted); width: 120px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress-track {
+    flex: 1; height: 6px; background: #2a2a24;
+    border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+  .progress-pct { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); width: 32px; text-align: right; flex-shrink: 0; }
+
+  .mgr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .expand-arrow { font-size: 11px; color: var(--text-muted); transition: transform 0.2s; }
+  .expand-arrow.open { transform: rotate(90deg); }
+
+  /* Expanded detail */
+  .mgr-detail {
+    border-top: 1px solid var(--border);
+    display: none;
+  }
+  .mgr-detail.open { display: block; }
+
+  .detail-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .detail-section:last-child { border-bottom: none; }
+  .detail-title {
+    font-size: 12px; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 12px;
+  }
+
+  /* Task list */
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; border-radius: 6px;
+    background: var(--surface2); font-size: 13px;
+  }
+  .task-status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0; margin-top: 3px;
+  }
+  .dot-done    { background: var(--green); }
+  .dot-doing   { background: var(--blue); }
+  .dot-pending { background: #444; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-name { font-weight: 600; margin-bottom: 3px; }
+  .task-log  { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  .task-problem {
+    display: inline-block; margin-top: 4px;
+    font-size: 11px; color: var(--accent);
+    background: #3d1a1a; padding: 2px 8px; border-radius: 3px;
+  }
+
+  /* Daily check anomalies */
+  .anomaly-list { display: flex; flex-direction: column; gap: 6px; }
+  .anomaly-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 12px; border-radius: 6px;
+    background: #2a1a1a; border-left: 3px solid var(--accent);
+    font-size: 12px;
+  }
+  .anomaly-item { font-weight: 600; color: var(--accent); }
+  .anomaly-action { color: var(--text-muted); margin-top: 2px; }
+  .no-anomaly { font-size: 12px; color: var(--text-muted); font-style: italic; }
+
+  /* No data */
+  .no-log-msg { font-size: 13px; color: var(--text-muted); font-style: italic; }
+
+  /* Manager controls */
+  .mgr-controls {
+    display: flex; gap: 6px; align-items: center;
+  }
+  .ctrl-btn {
+    font-size: 11px; background: none; border: 1px solid #444;
+    border-radius: 4px; padding: 3px 8px; cursor: pointer;
+    color: var(--text-muted); font-family: 'Noto Serif SC', serif;
+    transition: all 0.12s;
+  }
+  .ctrl-btn:hover { border-color: var(--text-muted); color: var(--text); }
+  .ctrl-btn.del:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 80px 24px; color: var(--text-muted); }
+  .empty .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty h2 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+
+  /* ── Add manager modal ── */
+  #modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 500;
+    align-items: center; justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; width: 340px;
+  }
+  .modal h2 { font-size: 16px; margin-bottom: 16px; }
+  .modal input {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--surface2); color: var(--text);
+    font-family: 'Noto Serif SC', serif; font-size: 14px;
+    outline: none; margin-bottom: 12px;
+  }
+  .modal input:focus { border-color: var(--blue); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-btn {
+    font-family: 'Noto Serif SC', serif; font-size: 13px;
+    padding: 7px 16px; border-radius: 6px; cursor: pointer; border: none;
+  }
+  .modal-btn.cancel { background: var(--surface2); color: var(--text-muted); }
+  .modal-btn.confirm { background: var(--blue); color: #fff; font-weight: 600; }
+
+  /* ── Toast ── */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 10px 18px; border-radius: var(--radius); font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="live-dot"></div>
+  <h1>总经理看板</h1>
+  <span class="header-date" id="headerDate"></span>
+  <div class="header-right">
+    <a href="mindmap.html" style="font-size:13px;color:var(--text-muted);text-decoration:none;padding:6px 12px;border:1px solid #444;border-radius:6px">🗺 思维导图</a>
+    <a href="index.html" style="font-size:13px;color:var(--text-muted);text-decoration:none;padding:6px 12px;border:1px solid #444;border-radius:6px">🏠 首页</a>
+    <div id="user-bar" style="display:flex;align-items:center;gap:8px"></div>
+  </div>
+</header>
+
+<div class="summary-bar" id="summaryBar"></div>
+<main id="main"></main>
+
+<div id="toast"></div>
+
+<script src="auth.js"></script>
+<script>
+// ── Auth guard (admin or manager with boss access) ────────────────────
+if (!Auth.init(['admin', 'manager'])) { /* redirected */ }
+
+// ── Data ──────────────────────────────────────────────────────────────
+let managers = Auth.getManagers();
+const COLORS = ['#4a9fd4','#3dba6e','#d4b840','#e0943a','#9b7dd4','#d45a8a','#4ac4c4','#d47a4a'];
+
+function toDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+const TODAY = toDateStr(new Date());
+
+// ── Read per-user data ────────────────────────────────────────────────
+function getOgsmNodes(uid)    { return Auth.getItemForUser(uid, 'ogsm_nodes')    || []; }
+function getMonthlyLogs(uid)  { return Auth.getItemForUser(uid, 'monthly_logs')  || {}; }
+function getDailySummary(uid) { return Auth.getItemForUser(uid, 'daily_summary_' + TODAY) || null; }
+
+function getMonthlyTasks(ogsmNodes) {
+  const monthlyIds = new Set(ogsmNodes.filter(n => n.isMonthly).map(n => n.id));
+  return ogsmNodes.filter(n => {
+    if (n.level === 4) {
+      const parent = ogsmNodes.find(p => p.id === n.parentId);
+      return n.isMonthly || (parent && monthlyIds.has(parent.id));
+    }
+    if (n.level === 3 && n.isMonthly) {
+      return ogsmNodes.filter(c => c.parentId === n.id && c.level === 4).length === 0;
+    }
+    return false;
+  });
+}
+
+function getObjectiveOf(node, allNodes) {
+  let cur = node;
+  while (cur) {
+    if (cur.level === 1) return cur;
+    cur = allNodes.find(n => n.id === cur.parentId) || null;
+  }
+  return null;
+}
+
+// ── Build per-manager data ────────────────────────────────────────────
+function buildMgrData(mgr) {
+  const ogsmNodes   = getOgsmNodes(mgr.id);
+  const monthlyLogs = getMonthlyLogs(mgr.id);
+  const dailySummary = getDailySummary(mgr.id);
+  const tasks = getMonthlyTasks(ogsmNodes);
+
+  const objMap = {};
+  tasks.forEach(t => {
+    const obj = getObjectiveOf(t, ogsmNodes);
+    const key = obj ? obj.id : 'none';
+    if (!objMap[key]) objMap[key] = { title: obj ? obj.title : '未归属', total: 0, done: 0 };
+    objMap[key].total++;
+    if (t.status === 'done') objMap[key].done++;
+  });
+
+  const todayTasks = tasks.map(t => {
+    const allLogs = monthlyLogs[t.id] || [];
+    const todayLog = allLogs.find(l => l.date === TODAY);
+    return { task: t, todayLog };
+  });
+
+  const filledToday = todayTasks.filter(x => x.todayLog?.content).length;
+  const doneTasks   = tasks.filter(t => t.status === 'done').length;
+  const hasProblems = todayTasks.some(x => x.todayLog?.blocker);
+
+  return {
+    mgr, objMap, todayTasks,
+    filledToday, totalTasks: tasks.length, doneTasks, hasProblems,
+    dailySummary,
+    submitted: filledToday > 0 || (dailySummary && dailySummary.checkedCount > 0),
+  };
+}
+
+// ── Render ────────────────────────────────────────────────────────────
+function render() {
+  renderSummary();
+  renderCards();
+  updateDate();
+}
+
+function updateDate() {
+  const d = new Date();
+  const days = ['日','一','二','三','四','五','六'];
+  document.getElementById('headerDate').textContent =
+    `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 · 周${days[d.getDay()]}`;
+}
+
+function renderSummary() {
+  const allData = managers.map(buildMgrData);
+  const submitted   = allData.filter(d => d.submitted).length;
+  const notSubmitted= allData.filter(d => !d.submitted).length;
+  const hasAbnormal = allData.filter(d => d.dailySummary?.abnormals?.length > 0).length;
+  const hasProblems = allData.filter(d => d.hasProblems).length;
+
+  document.getElementById('summaryBar').innerHTML = `
+    <div class="summary-card">
+      <div class="summary-num c-blue">${managers.length}</div>
+      <div class="summary-label">主管总数</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num c-green">${submitted}</div>
+      <div class="summary-label">今日已提交</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num ${notSubmitted > 0 ? 'c-yellow' : 'c-green'}">${notSubmitted}</div>
+      <div class="summary-label">今日未提交</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num ${hasAbnormal > 0 ? 'c-red' : 'c-green'}">${hasAbnormal}</div>
+      <div class="summary-label">有异常检查项</div>
+    </div>`;
+}
+
+function renderCards() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+
+  if (!managers.length) {
+    main.innerHTML = `<div class="empty"><div class="icon">👥</div><h2>还没有主管</h2><p>点击右上角「添加主管」开始</p></div>`;
+    return;
+  }
+
+  managers.forEach(mgr => {
+    const data = buildMgrData(mgr);
+    main.appendChild(buildCard(data));
+  });
+}
+
+function buildCard(data) {
+  const { mgr, objMap, todayTasks, filledToday, totalTasks, doneTasks, hasProblems, dailySummary, submitted } = data;
+  const abnormals = dailySummary?.abnormals || [];
+  const hasAbnormal = abnormals.length > 0;
+
+  const card = document.createElement('div');
+  card.className = 'mgr-card' + (hasAbnormal ? ' has-abnormal' : '') + (!submitted ? ' not-submitted' : '');
+
+  // ── Header ──
+  const header = document.createElement('div');
+  header.className = 'mgr-header';
+
+  // Avatar
+  const avatar = document.createElement('div');
+  avatar.className = 'mgr-avatar';
+  avatar.style.background = mgr.color;
+  avatar.textContent = mgr.name[0];
+
+  // Name + sub
+  const nameWrap = document.createElement('div');
+  nameWrap.style.minWidth = '80px';
+  nameWrap.innerHTML = `
+    <div class="mgr-name">${mgr.name}</div>
+    <div class="mgr-sub">今日填写 ${filledToday}/${totalTasks} · 完成 ${doneTasks}/${totalTasks}</div>`;
+
+  // Progress bars (by objective)
+  const progArea = document.createElement('div');
+  progArea.className = 'mgr-progress-area';
+  const objEntries = Object.values(objMap);
+  if (objEntries.length === 0) {
+    progArea.innerHTML = `<div style="font-size:12px;color:var(--text-muted)">本月无激活目标</div>`;
+  } else {
+    objEntries.slice(0, 3).forEach(obj => {
+      const pct = obj.total > 0 ? Math.round(obj.done / obj.total * 100) : 0;
+      const barColor = pct >= 100 ? 'var(--green)' : pct >= 60 ? 'var(--blue)' : pct >= 30 ? 'var(--orange)' : 'var(--accent)';
+      const row = document.createElement('div');
+      row.className = 'progress-row';
+      row.innerHTML = `
+        <div class="progress-name" title="${obj.title}">${obj.title}</div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${barColor}"></div></div>
+        <div class="progress-pct">${pct}%</div>`;
+      progArea.appendChild(row);
+    });
+  }
+
+  // Right badges + arrow
+  const right = document.createElement('div');
+  right.className = 'mgr-right';
+
+  const badges = document.createElement('div');
+  badges.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end';
+  if (hasAbnormal) badges.innerHTML += `<span class="badge badge-red">⚠ ${abnormals.length} 项异常</span>`;
+  if (hasProblems) badges.innerHTML += `<span class="badge badge-orange">🚧 有待解决问题</span>`;
+  if (!submitted)  badges.innerHTML += `<span class="badge badge-gray">未提交</span>`;
+  if (submitted && !hasAbnormal && !hasProblems) badges.innerHTML += `<span class="badge badge-green">✓ 正常</span>`;
+
+  const controls = document.createElement('div');
+  controls.className = 'mgr-controls';
+  const renameBtn = document.createElement('button');
+  renameBtn.className = 'ctrl-btn'; renameBtn.textContent = '改名';
+  renameBtn.onclick = (e) => { e.stopPropagation(); renameManager(mgr.id); };
+  const delBtn = document.createElement('button');
+  delBtn.className = 'ctrl-btn del'; delBtn.textContent = '删除';
+  delBtn.onclick = (e) => { e.stopPropagation(); deleteManager(mgr.id); };
+  controls.appendChild(renameBtn);
+  if (managers.length > 1) controls.appendChild(delBtn);
+
+  const arrow = document.createElement('div');
+  arrow.className = 'expand-arrow';
+  arrow.textContent = '▶';
+
+  right.appendChild(badges);
+  right.appendChild(controls);
+  right.appendChild(arrow);
+
+  header.appendChild(avatar);
+  header.appendChild(nameWrap);
+  header.appendChild(progArea);
+  header.appendChild(right);
+
+  // ── Detail panel ──
+  const detail = document.createElement('div');
+  detail.className = 'mgr-detail';
+
+  // Section 1: today's task logs
+  const sec1 = document.createElement('div');
+  sec1.className = 'detail-section';
+  sec1.innerHTML = `<div class="detail-title">📝 今日任务进展</div>`;
+  if (todayTasks.length === 0) {
+    sec1.innerHTML += `<div class="no-log-msg">本月没有激活的目标任务</div>`;
+  } else {
+    const list = document.createElement('div');
+    list.className = 'task-list';
+    todayTasks.forEach(({ task, todayLog }) => {
+      const dotCls = task.status === 'done' ? 'dot-done' : task.status === 'doing' ? 'dot-doing' : 'dot-pending';
+      const row = document.createElement('div');
+      row.className = 'task-row';
+      row.innerHTML = `
+        <div class="task-status-dot ${dotCls}"></div>
+        <div class="task-body">
+          <div class="task-name">${task.title}</div>
+          ${todayLog?.content
+            ? `<div class="task-log">${todayLog.content}</div>${todayLog.blocker ? `<span class="task-problem">⚠ ${todayLog.blocker}</span>` : ''}`
+            : `<div class="task-log" style="color:#555;font-style:italic">今日未填写进展</div>`}
+        </div>`;
+      list.appendChild(row);
+    });
+    sec1.appendChild(list);
+  }
+  detail.appendChild(sec1);
+
+  // Section 2: daily check anomalies
+  const sec2 = document.createElement('div');
+  sec2.className = 'detail-section';
+  sec2.innerHTML = `<div class="detail-title">🔴 每日检查异常项</div>`;
+  if (!dailySummary || abnormals.length === 0) {
+    sec2.innerHTML += `<div class="no-anomaly">今日无异常检查项 ✓</div>`;
+  } else {
+    const alist = document.createElement('div');
+    alist.className = 'anomaly-list';
+    abnormals.forEach(a => {
+      alist.innerHTML += `
+        <div class="anomaly-row">
+          <div style="flex:1">
+            <div class="anomaly-item">✕ ${a.item}</div>
+            ${a.action ? `<div class="anomaly-action">处理：${a.action}</div>` : '<div class="anomaly-action" style="color:#555">暂无处理动作</div>'}
+          </div>
+        </div>`;
+    });
+    sec2.appendChild(alist);
+  }
+  detail.appendChild(sec2);
+
+  // Toggle expand
+  let expanded = false;
+  header.onclick = () => {
+    expanded = !expanded;
+    detail.classList.toggle('open', expanded);
+    arrow.classList.toggle('open', expanded);
+  };
+
+  card.appendChild(header);
+  card.appendChild(detail);
+  return card;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Init + auto-refresh ───────────────────────────────────────────────
+Auth.renderUserBar('user-bar');
+render();
+setInterval(() => { managers = Auth.getManagers(); render(); }, 30000);
+</script>
+</body>
+</html>

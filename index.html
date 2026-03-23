@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工作管理系统</title>
+<script src="auth.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f2ec;
+    --surface: #fffdf8;
+    --border: #d6cfc0;
+    --text: #1a1714;
+    --muted: #7a7268;
+    --accent: #c0392b;
+    --green: #27ae60;
+    --blue: #2980b9;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif SC', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Login page ── */
+  #login-page {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .login-wrap { width: 100%; max-width: 420px; }
+  .login-brand { text-align: center; margin-bottom: 36px; }
+  .login-brand h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .login-brand p { font-size: 14px; color: var(--muted); }
+  .login-brand .company-name { font-size: 13px; color: var(--muted); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+
+  .login-tabs {
+    display: flex; gap: 4px; background: #ede9e1; border-radius: 8px; padding: 4px;
+    margin-bottom: 24px;
+  }
+  .login-tab {
+    flex: 1; padding: 9px; text-align: center; border-radius: 6px;
+    font-size: 14px; cursor: pointer; transition: all 0.15s;
+    color: var(--muted); font-weight: 400;
+  }
+  .login-tab.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+  .login-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 32px;
+  }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.03em; }
+  .field input {
+    width: 100%; padding: 11px 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 7px; color: var(--text);
+    font-family: 'Noto Serif SC', serif; font-size: 14px; outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(41,128,185,0.12); }
+  .err-msg { font-size: 12px; color: var(--accent); margin-bottom: 14px; display: none; }
+  .btn-submit {
+    width: 100%; padding: 12px;
+    background: var(--text); color: #fff;
+    border: none; border-radius: 7px;
+    font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-submit:hover { opacity: 0.85; }
+  .btn-submit.blue { background: var(--blue); }
+
+  /* ── Home page ── */
+  #home-page { display: none; min-height: 100vh; }
+
+  .home-header {
+    background: var(--text); color: #fff;
+    padding: 18px 40px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .home-header h1 { font-size: 18px; font-weight: 700; }
+  .home-header .company { font-size: 13px; color: #aaa; }
+  .user-bar { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+
+  .home-body { max-width: 800px; margin: 48px auto; padding: 0 24px; }
+  .greeting { margin-bottom: 36px; }
+  .greeting h2 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .greeting p { font-size: 14px; color: var(--muted); }
+
+  .module-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
+  .module-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px 20px;
+    text-decoration: none; color: var(--text);
+    transition: all 0.15s; cursor: pointer; display: block;
+  }
+  .module-card:hover { border-color: var(--text); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .module-icon { font-size: 28px; margin-bottom: 12px; }
+  .module-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .module-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .module-card.primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .module-card.primary .module-desc { color: #aaa; }
+  .module-card.primary:hover { opacity: 0.9; transform: translateY(-2px); }
+
+  .section-label {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 14px; margin-top: 8px;
+  }
+
+  /* Monthly progress mini */
+  .progress-bar { height: 6px; background: #e0dbd0; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.4s; }
+
+  /* Admin badge */
+  .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .status-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .s-chip { font-size: 11px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .s-chip.red { border-color: var(--accent); color: var(--accent); background: #fdf0ef; }
+  .s-chip.green { border-color: var(--green); color: var(--green); background: #eafaf1; }
+</style>
+</head>
+<body>
+
+<!-- ── Login ── -->
+<div id="login-page">
+  <div class="login-wrap">
+    <div class="login-brand">
+      <h1>📋 工作管理系统</h1>
+      <p>主管目标追踪与日常管理</p>
+      <div class="company-name" id="login-company"></div>
+    </div>
+
+    <div class="login-tabs">
+      <div class="login-tab active" id="tab-mgr" onclick="switchTab('mgr')">主管登录</div>
+      <div class="login-tab" id="tab-admin" onclick="switchTab('admin')">管理员</div>
+    </div>
+
+    <!-- Manager login -->
+    <div class="login-card" id="mgr-form">
+      <div class="field">
+        <label>姓名</label>
+        <input id="mgr-name" placeholder="输入你的姓名" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="mgr-pwd" type="password" placeholder="输入登录密码" autocomplete="current-password"
+          onkeydown="if(event.key==='Enter')doMgrLogin()">
+      </div>
+      <div class="err-msg" id="mgr-err"></div>
+      <button class="btn-submit" onclick="doMgrLogin()">登录</button>
+      <p style="text-align:center;margin-top:14px;font-size:12px;color:var(--muted)">没有账号？请联系管理员开通</p>
+    </div>
+
+    <!-- Admin login -->
+    <div class="login-card" id="admin-form" style="display:none">
+      <div class="field">
+        <label>管理员密码</label>
+        <input id="admin-pwd" type="password" placeholder="输入管理员密码"
+          onkeydown="if(event.key==='Enter')doAdminLogin()">
+      </div>
+      <div class="err-msg" id="admin-err"></div>
+      <button class="btn-submit blue" onclick="doAdminLogin()">进入管理后台</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Home ── -->
+<div id="home-page">
+  <div class="home-header">
+    <div>
+      <h1 id="home-title">工作管理系统</h1>
+      <div class="company" id="home-company"></div>
+    </div>
+    <div class="user-bar" id="user-bar"></div>
+  </div>
+
+  <div class="home-body">
+    <div class="greeting">
+      <h2 id="greeting-text">你好</h2>
+      <p id="greeting-sub">选择要进入的功能模块</p>
+    </div>
+
+    <div class="section-label">日常工作</div>
+    <div class="module-grid">
+      <a href="ogsm.html" class="module-card primary">
+        <div class="module-icon">🎯</div>
+        <div class="module-name">年度目标 OGSM</div>
+        <div class="module-desc">录入和管理年度目标体系，标记本月推进目标</div>
+      </a>
+      <a href="monthly.html" class="module-card">
+        <div class="module-icon">📅</div>
+        <div class="module-name">月度任务追踪</div>
+        <div class="module-desc">每日更新本月目标进度，记录今日进展</div>
+        <div class="progress-bar" id="monthly-progress-bar">
+          <div class="progress-fill" id="monthly-progress-fill" style="width:0%;background:#2980b9"></div>
+        </div>
+      </a>
+      <a href="daily.html" class="module-card">
+        <div class="module-icon">📋</div>
+        <div class="module-name">每日工作登记</div>
+        <div class="module-desc">固定检查项横向登记，标记正常/异常</div>
+      </a>
+    </div>
+
+    <div class="section-label">工具</div>
+    <div class="module-grid" style="grid-template-columns:repeat(2,1fr)">
+      <a href="mindmap.html" class="module-card">
+        <div class="module-icon">🗺</div>
+        <div class="module-name">思维导图总览</div>
+        <div class="module-desc">可视化查看完整 OGSM 目标树结构</div>
+      </a>
+      <a href="dashboard.html" class="module-card" id="boss-card" style="display:none">
+        <div class="module-icon">👁</div>
+        <div class="module-name">总经理看板</div>
+        <div class="module-desc">查看所有主管的进度汇总与异常提示</div>
+      </a>
+    </div>
+
+    <div id="today-status" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<script>
+// ── Init ──────────────────────────────────────────────────────────────
+const settings = Auth.getSettings();
+const companyName = settings.company || '';
+
+document.getElementById('login-company').textContent = companyName;
+
+// If already logged in, go to home
+if (Auth.isLoggedIn()) {
+  showHome();
+}
+
+// ── Tab switch ────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.getElementById('tab-mgr').classList.toggle('active', tab === 'mgr');
+  document.getElementById('tab-admin').classList.toggle('active', tab === 'admin');
+  document.getElementById('mgr-form').style.display   = tab === 'mgr'   ? 'block' : 'none';
+  document.getElementById('admin-form').style.display = tab === 'admin' ? 'block' : 'none';
+}
+
+// ── Login ─────────────────────────────────────────────────────────────
+function doMgrLogin() {
+  const name = document.getElementById('mgr-name').value.trim();
+  const pwd  = document.getElementById('mgr-pwd').value;
+  const errEl = document.getElementById('mgr-err');
+
+  if (!name || !pwd) { showErr(errEl, '请填写姓名和密码'); return; }
+
+  const result = Auth.loginAsManager(name, pwd);
+  if (result.ok) {
+    showHome();
+  } else {
+    showErr(errEl, result.error);
+    document.getElementById('mgr-pwd').value = '';
+  }
+}
+
+function doAdminLogin() {
+  const pwd   = document.getElementById('admin-pwd').value;
+  const errEl = document.getElementById('admin-err');
+  const result = Auth.loginAsAdmin(pwd);
+  if (result.ok) {
+    window.location.href = 'admin.html';
+  } else {
+    showErr(errEl, result.error);
+    document.getElementById('admin-pwd').value = '';
+  }
+}
+
+function showErr(el, msg) {
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+// ── Home ──────────────────────────────────────────────────────────────
+function showHome() {
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('home-page').style.display  = 'block';
+
+  const user = Auth.currentUser();
+  const now  = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
+
+  document.getElementById('greeting-text').textContent = `${greeting}，${user.name} 👋`;
+  document.getElementById('home-title').textContent    = '工作管理系统';
+  document.getElementById('home-company').textContent  = companyName;
+
+  // User bar
+  Auth.renderUserBar('user-bar');
+
+  // Show boss card for admin
+  if (user.role === 'admin') {
+    document.getElementById('boss-card').style.display = 'block';
+  }
+
+  // Monthly progress
+  renderMonthlyProgress();
+
+  // Today status
+  renderTodayStatus();
+}
+
+function renderMonthlyProgress() {
+  const ogsmNodes = Auth.getItem('ogsm_nodes', []);
+  const tasks = ogsmNodes.filter(n =>
+    n.level === 4 || (n.level === 3 && ogsmNodes.filter(c => c.parentId === n.id).length === 0)
+  );
+  const monthly = tasks.filter(n => n.isMonthly);
+  const done    = monthly.filter(n => n.status === 'done');
+  const pct     = monthly.length ? Math.round(done.length / monthly.length * 100) : 0;
+  const color   = pct >= 100 ? '#27ae60' : pct >= 60 ? '#2980b9' : pct >= 30 ? '#e67e22' : '#c0392b';
+
+  document.getElementById('monthly-progress-fill').style.width = pct + '%';
+  document.getElementById('monthly-progress-fill').style.background = color;
+
+  const sub = monthly.length
+    ? `本月 ${done.length}/${monthly.length} 项完成 · ${pct}%`
+    : '本月暂无激活目标';
+  document.getElementById('greeting-sub').textContent = sub;
+}
+
+function renderTodayStatus() {
+  const dStr = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const today = dStr(new Date());
+
+  const dailySummary = JSON.parse(localStorage.getItem(`u_${Auth.userId()}_daily_summary_${today}`) || 'null');
+  const monthlyLogs  = Auth.getItem('monthly_logs', {});
+
+  const todayLogCount = Object.values(monthlyLogs).filter(arr => arr.some(l => l.date === today)).length;
+  const abnormals = dailySummary?.abnormals?.length || 0;
+  const checked   = dailySummary?.checkedCount || 0;
+  const totalItems = (Auth.getItem('daily_items', [])).length;
+
+  const el = document.getElementById('today-status');
+  if (!todayLogCount && !checked) { el.innerHTML = ''; return; }
+
+  el.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px">
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:10px;letter-spacing:0.06em">今日状态</div>
+      <div class="status-row">
+        ${todayLogCount ? `<span class="s-chip green">📝 月度日志 ${todayLogCount} 条</span>` : ''}
+        ${checked ? `<span class="s-chip">✅ 检查 ${checked}/${totalItems}</span>` : ''}
+        ${abnormals > 0 ? `<span class="s-chip red">⚠ ${abnormals} 项异常</span>` : ''}
+      </div>
+    </div>`;
+}
+</script>
+</body>
+</html>
